@@ -254,6 +254,3 @@ Spotify 的播放控制接口只对 Premium 开放，这是 Spotify 的限制，
 - 想彻底撤销：打开 <https://www.spotify.com/account/apps/>，移除这个应用，再删除 `~/.config/spotify-control/`。
 - **不要**把 `token.json` 或 Client Secret 提交到 Git 或发给别人。
 
----
-
-用 [Claude Code](https://claude.com/claude-code) 编写。
