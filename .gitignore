@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# 令牌和配置保存在 ~/.config/spotify-control/，不在仓库里；以防万一也忽略
+token.json
+config.json
+pending_auth.json
+.env
