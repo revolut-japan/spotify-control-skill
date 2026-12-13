@@ -5,6 +5,8 @@
 > 切歌 · 上一首 · 暂停 · 继续放 · 放周杰伦的晴天 · 放我的 My Love 歌单 · 大声点 · 音量调到 30 · 随机播放 · 单曲循环 · 下一首放 xxx · 现在放的是什么 · 切到电脑上放
 >
 > 我这周听了多久 · 这个月最常听哪首 · 连续听了几天 · 我最近听了什么 · 最近半年最常听哪些歌手
+>
+> 周杰伦出新歌了吗 · 我常听的歌手最近有没有新歌
 
 Claude 会调用本 skill，通过 Spotify 官方 Web API 控制你**手机 / 电脑 / 音箱上正在运行的 Spotify**。
 
@@ -217,6 +219,8 @@ spotify.py top [tracks|artists] [short|medium|long]  官方最常听排行
 spotify.py stats [时间段]           本地统计（today yesterday week lastweek month lastmonth year all YYYY-MM）
 spotify.py log                      记录最近播放到本地（建议定时运行）
 spotify.py import <文件夹或JSON>    导入 Spotify 官方下载的收听历史
+spotify.py new <歌手名> [数量]      某歌手最近两年的专辑/单曲
+spotify.py new --mine [天数]        常听的约 30 位歌手最近 N 天（默认 30）的新发行
 spotify.py transfer <设备名或ID>    切换播放设备
 ```
 
@@ -293,6 +297,17 @@ python3 ~/.claude/skills/spotify-control/scripts/spotify.py import ~/my_spotify_
 
 已存在的记录会自动去重，可以重复导入。
 
+### 新歌发行
+
+- `new 歌手名`：列出该歌手最近两年的专辑和单曲，从新到旧，附 Spotify 链接。
+- `new --mine`：根据你「最常听的歌手」排行（最近 4 周 + 6 个月，约 30 位），列出最近 30 天的新发行。不需要额外授权。
+
+限制：
+
+- 发行数据来自 Spotify 搜索，每位歌手最多取 10 条，偶尔会漏掉个别发行；歌手只是客串（feat.）的歌不会列出。
+- 结果缓存 12 小时（`~/.config/spotify-control/releases_cache.json`）。
+- 没有改用「歌手专辑」接口，是因为开发模式的 Spotify 应用在这个接口上有很小的每日配额，一次查 30 位歌手就会被限制 24 小时。
+
 ## 10. 常见问题
 
 **Q：打开授权链接显示 `INVALID_CLIENT: Invalid redirect URI`**
@@ -300,6 +315,9 @@ python3 ~/.claude/skills/spotify-control/scripts/spotify.py import ~/my_spotify_
 
 **Q：授权后浏览器显示「无法连上这个网站 / ERR_CONNECTION_REFUSED」**
 在 VPS 上授权时这是**正常的**，把地址栏的完整网址复制回来即可（见方式 B / C）。
+
+**Q：提示「Spotify 请求太频繁，被暂时限制了」**
+开发模式的 Spotify 应用有请求配额。短时间限制会自动等待重试；较长的限制等提示的时间过去即可，播放控制一般不受影响。
 
 **Q：提示「没有活动的播放设备」**
 Spotify API 只能控制正在运行的客户端。打开手机/电脑上的 Spotify 随便播一下；或者运行 `devices` 查看设备后用 `transfer 设备名` 指定。

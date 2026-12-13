@@ -26,6 +26,8 @@
   spotify.py top [tracks|artists] [short|medium|long]  最常听排行（4 周 / 6 个月 / 1 年）
   spotify.py stats [时间段]           本地统计：收听分钟、播放次数、最常听、连续天数、年代
                                       时间段: today yesterday week lastweek month lastmonth year all YYYY-MM
+  spotify.py new <歌手名> [数量]      某歌手最近的专辑/单曲（从新到旧）
+  spotify.py new --mine [天数]        常听歌手最近 N 天（默认 30）的新发行
   spotify.py log                      把最近播放存进本地记录（建议每 20 分钟自动运行）
   spotify.py import <文件夹或JSON>    导入 Spotify「下载个人数据」里的收听历史
   spotify.py transfer <设备名或ID>    把播放切到某个设备
@@ -191,7 +193,11 @@ def access_token():
     return tok["access_token"]
 
 
-def api(method, path, params=None, body=None):
+class RateLimited(Exception):
+    pass
+
+
+def api(method, path, params=None, body=None, _retry=True):
     url = API + path + ("?" + urllib.parse.urlencode(params) if params else "")
     data = json.dumps(body).encode() if body is not None else (b"" if method in ("PUT", "POST") else None)
     req = urllib.request.Request(url, data=data, method=method, headers={
@@ -205,6 +211,12 @@ def api(method, path, params=None, body=None):
                 return None
     except urllib.error.HTTPError as e:
         text = e.read().decode(errors="replace")
+        if e.code == 429:
+            wait = int(e.headers.get("Retry-After") or 5)
+            if _retry and wait <= 15:
+                time.sleep(wait)
+                return api(method, path, params, body, _retry=False)
+            raise RateLimited(f"Spotify 请求太频繁，被暂时限制了，大约 {wait} 秒后再试。")
         if e.code == 404 and ("NO_ACTIVE_DEVICE" in text or "No active device" in text):
             die("没有活动的播放设备：请先在手机/电脑上打开 Spotify 播放一下，或用 devices + transfer 指定设备。")
         if e.code == 403 and "scope" in text.lower():
@@ -384,6 +396,9 @@ def main():
         item = search(" ".join(args), "track")
         api("POST", "/me/player/queue", {"uri": item["uri"]})
         print(f"已加入队列：{item['name']} — {', '.join(a['name'] for a in item['artists'])}")
+    elif cmd == "new":
+        import releases
+        releases.main(cmd, args)
     elif cmd in ("recent", "top", "log", "stats", "import"):
         import stats
         stats.main(cmd, args)
@@ -402,4 +417,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RateLimited as e:
+        die(str(e))
