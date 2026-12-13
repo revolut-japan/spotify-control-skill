@@ -7,6 +7,8 @@
 > 我这周听了多久 · 这个月最常听哪首 · 连续听了几天 · 我最近听了什么 · 最近半年最常听哪些歌手
 >
 > 周杰伦出新歌了吗 · 我常听的歌手最近有没有新歌
+>
+> 收藏这首 · 把这首加到 My Love · 30 分钟后停 · 这首放完就停
 
 Claude 会调用本 skill，通过 Spotify 官方 Web API 控制你**手机 / 电脑 / 音箱上正在运行的 Spotify**。
 
@@ -219,6 +221,10 @@ spotify.py top [tracks|artists] [short|medium|long]  官方最常听排行
 spotify.py stats [时间段]           本地统计（today yesterday week lastweek month lastmonth year all YYYY-MM）
 spotify.py log                      记录最近播放到本地（建议定时运行）
 spotify.py import <文件夹或JSON>    导入 Spotify 官方下载的收听历史
+spotify.py like [--song 搜索词]     收藏当前（或搜到的）歌；unlike 取消收藏
+spotify.py add-to <歌单> [--song 词]       把当前（或搜到的）歌加到我的歌单
+spotify.py remove-from <歌单> [--song 词]  从我的歌单删掉
+spotify.py sleep <分钟|end|status|cancel>  睡眠定时（end = 这首放完就停）
 spotify.py new <歌手名> [数量]      某歌手最近两年的专辑/单曲
 spotify.py new --mine [天数]        常听的约 30 位歌手最近 N 天（默认 30）的新发行
 spotify.py transfer <设备名或ID>    切换播放设备
@@ -316,6 +322,12 @@ python3 ~/.claude/skills/spotify-control/scripts/spotify.py import ~/my_spotify_
 **Q：授权后浏览器显示「无法连上这个网站 / ERR_CONNECTION_REFUSED」**
 在 VPS 上授权时这是**正常的**，把地址栏的完整网址复制回来即可（见方式 B / C）。
 
+**Q：睡眠定时在 macOS 上能用吗？**
+目前用的是 Linux 的 `systemd-run`，macOS 上不可用。
+
+**Q：加歌单时提示「是别人创建的，不能修改」**
+Spotify 只允许修改你自己创建的、或设为协作的歌单。
+
 **Q：提示「Spotify 请求太频繁，被暂时限制了」**
 开发模式的 Spotify 应用有请求配额。短时间限制会自动等待重试；较长的限制等提示的时间过去即可，播放控制一般不受影响。
 
@@ -350,7 +362,7 @@ Spotify 的播放控制接口只对 Premium 开放，这是 Spotify 的限制，
 | `~/.config/spotify-control/history.db` | 你的收听记录 | ❌ 不在 |
 
 - 令牌只保存在你自己的机器上，脚本只与 `accounts.spotify.com` 和 `api.spotify.com` 通信。
-- 申请的权限仅限：读取/控制播放状态、读取当前播放、读取你的（含私密和协作）歌单、读取最近播放、读取最常听排行。**不能**修改歌单、不能访问你的账号信息或付款信息。
+- 申请的权限仅限：读取/控制播放状态、读取当前播放、读取你的（含私密和协作）歌单、读取最近播放、读取最常听排行、读取和修改「已点赞的歌曲」、修改你自己的歌单。**不能**访问你的付款信息，也不能修改别人的歌单。
 - 想彻底撤销：打开 <https://www.spotify.com/account/apps/>，移除这个应用，再删除 `~/.config/spotify-control/`。
 - **不要**把 `token.json` 或 Client Secret 提交到 Git 或发给别人。
 

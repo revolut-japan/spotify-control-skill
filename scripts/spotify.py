@@ -28,6 +28,10 @@
                                       时间段: today yesterday week lastweek month lastmonth year all YYYY-MM
   spotify.py new <歌手名> [数量]      某歌手最近的专辑/单曲（从新到旧）
   spotify.py new --mine [天数]        常听歌手最近 N 天（默认 30）的新发行
+  spotify.py like [--song 搜索词]     收藏当前（或搜到的）歌到「已点赞的歌曲」；unlike 取消
+  spotify.py add-to <歌单> [--song 词]       把当前（或搜到的）歌加到我的歌单
+  spotify.py remove-from <歌单> [--song 词]  从我的歌单删掉
+  spotify.py sleep <分钟|end|status|cancel>  睡眠定时：N 分钟后 / 这首放完 暂停
   spotify.py log                      把最近播放存进本地记录（建议每 20 分钟自动运行）
   spotify.py import <文件夹或JSON>    导入 Spotify「下载个人数据」里的收听历史
   spotify.py transfer <设备名或ID>    把播放切到某个设备
@@ -54,7 +58,8 @@ TOKEN_FILE = os.path.join(CONF_DIR, "token.json")
 CONFIG_FILE = os.path.join(CONF_DIR, "config.json")
 REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SCOPES = ("user-read-playback-state user-modify-playback-state user-read-currently-playing "
-          "playlist-read-private playlist-read-collaborative user-read-recently-played user-top-read")
+          "playlist-read-private playlist-read-collaborative user-read-recently-played user-top-read "
+          "user-library-read user-library-modify playlist-modify-public playlist-modify-private")
 API = "https://api.spotify.com/v1"
 
 
@@ -396,6 +401,9 @@ def main():
         item = search(" ".join(args), "track")
         api("POST", "/me/player/queue", {"uri": item["uri"]})
         print(f"已加入队列：{item['name']} — {', '.join(a['name'] for a in item['artists'])}")
+    elif cmd in ("like", "unlike", "add-to", "remove-from", "sleep"):
+        import actions
+        actions.main(cmd, args)
     elif cmd == "new":
         import releases
         releases.main(cmd, args)
