@@ -1,6 +1,6 @@
 ---
 name: spotify-control
-description: 控制 Spotify 播放：播放/暂停、下一首/上一首（切歌）、搜索并播放歌曲/歌单/专辑、调音量、随机/循环、加入队列、查看正在播放、切换播放设备。只要用户提到 Spotify 或想听歌、切歌、换一首、跳过这首、暂停音乐、大声点/小声点、放某首歌或某个歌单、"现在放的是什么"，就使用这个 skill，即使没有明确说 "Spotify"。
+description: 控制 Spotify 播放并查看聆听数据：播放/暂停、下一首/上一首（切歌）、搜索并播放歌曲/歌单/专辑、调音量、随机/循环、加入队列、查看正在播放、切换播放设备。只要用户提到 Spotify 或想听歌、切歌、换一首、跳过这首、暂停音乐、大声点/小声点、放某首歌或某个歌单、"现在放的是什么"，或问「我这周听了多久」「最近听了什么」「最常听谁」「连续听了几天」，就使用这个 skill，即使没有明确说 "Spotify"。
 ---
 
 # Spotify 播放控制
@@ -32,6 +32,17 @@ python3 <本skill目录>/scripts/spotify.py <命令> [参数]
 | 跳到 1 分 30 秒 | `seek 90` |
 | 下一首放 xxx / 加到队列 | `queue xxx` |
 | 有哪些设备 / 切到电脑上放 | `devices`，然后 `transfer 设备名` |
+| 我这周/这个月/今天听了多久、播放几次、连续听了几天、最常听哪首 | `stats week` / `stats month` / `stats today`（另有 `yesterday lastweek lastmonth year all YYYY-MM`） |
+| 我最近听了什么 | `recent 20` |
+| 我最近最常听的歌 / 歌手（官方排行） | `top tracks short`、`top artists medium`（short=4 周，medium=6 个月，long=1 年） |
+| 导入 Spotify 官方下载的数据 | `import <文件夹或 JSON 路径>` |
+
+## 聆听数据说明
+
+- `stats` 读的是本地记录 `~/.config/spotify-control/history.db`。它由后台定时运行的 `log` 每 20 分钟从「最近播放」接口积累而来，所以**只覆盖开始记录之后的时间**；输出里有「记录从某天才开始」的提示时，要如实告诉用户。
+- 分钟数是**估算**（按歌曲时长和前后播放间隔推算），会和 Spotify App 的「聆听统计资料」有出入；播放次数只算 30 秒以上的播放，和 Spotify 的规则一致。回答时说「约 xx 分钟」。
+- `top` 是 Spotify 官方排行，只有名次没有次数，不要编造次数。
+- 用户想要更早的历史：引导用户在 Spotify 网站「账户 → 隐私设置 → 下载你的数据」申请「扩展的串流历史记录」，收到后把文件放到服务器上运行 `import`。
 
 `play`、`next`、`prev` 执行后会自动打印当前曲目，把结果用一两句话告诉用户即可（例如"已切到下一首：xxx — yyy"），不必贴原始输出。
 

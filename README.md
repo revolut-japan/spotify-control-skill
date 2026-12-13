@@ -3,6 +3,8 @@
 一个 [Claude Code](https://claude.com/claude-code) skill。装好之后，你可以直接用中文对 Claude 说：
 
 > 切歌 · 上一首 · 暂停 · 继续放 · 放周杰伦的晴天 · 放我的 My Love 歌单 · 大声点 · 音量调到 30 · 随机播放 · 单曲循环 · 下一首放 xxx · 现在放的是什么 · 切到电脑上放
+>
+> 我这周听了多久 · 这个月最常听哪首 · 连续听了几天 · 我最近听了什么 · 最近半年最常听哪些歌手
 
 Claude 会调用本 skill，通过 Spotify 官方 Web API 控制你**手机 / 电脑 / 音箱上正在运行的 Spotify**。
 
@@ -23,8 +25,9 @@ Claude 会调用本 skill，通过 Spotify 官方 Web API 控制你**手机 / �
 6. [验证是否成功](#6-验证是否成功)
 7. [使用方法](#7-使用方法)
 8. [命令行参考](#8-命令行参考)
-9. [常见问题](#9-常见问题)
-10. [文件位置与安全](#10-文件位置与安全)
+9. [聆听数据与统计](#9-聆听数据与统计)
+10. [常见问题](#10-常见问题)
+11. [文件位置与安全](#11-文件位置与安全)
 
 ---
 
@@ -209,10 +212,88 @@ spotify.py repeat <off|track|context>  循环模式
 spotify.py seek <秒>                跳转
 spotify.py queue <搜索词>           加入队列
 spotify.py devices                  列出设备
+spotify.py recent [数量]            最近播放（最多 50 首）
+spotify.py top [tracks|artists] [short|medium|long]  官方最常听排行
+spotify.py stats [时间段]           本地统计（today yesterday week lastweek month lastmonth year all YYYY-MM）
+spotify.py log                      记录最近播放到本地（建议定时运行）
+spotify.py import <文件夹或JSON>    导入 Spotify 官方下载的收听历史
 spotify.py transfer <设备名或ID>    切换播放设备
 ```
 
-## 9. 常见问题
+## 9. 聆听数据与统计
+
+Spotify App 里的「聆听统计资料」（每月分钟数、连续天数、播放次数）**没有开放 API**。本 skill 用两种方式补上：
+
+| 功能 | 来源 | 说明 |
+|---|---|---|
+| `recent` 最近播放 | Spotify 接口 | 只有最近 50 首，且只含听了 30 秒以上的歌 |
+| `top` 最常听排行 | Spotify 接口 | 最近 4 周 / 6 个月 / 1 年，**只有名次没有次数** |
+| `stats` 分钟数、播放次数、连续天数、年代分布 | **本地记录** | 需要定时运行 `log` 积累，只覆盖开始记录之后 |
+
+### 开启自动记录
+
+**Linux（systemd）**：新建 `/etc/systemd/system/spotify-history-log.service`：
+
+```ini
+[Unit]
+Description=Record Spotify recently played tracks into local history
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 /root/.claude/skills/spotify-control/scripts/spotify.py log --quiet
+```
+
+再新建 `/etc/systemd/system/spotify-history-log.timer`：
+
+```ini
+[Unit]
+Description=Record Spotify listening history every 20 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+然后启用：
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now spotify-history-log.timer
+```
+
+不是用 root 运行的话，把 `HOME` 和脚本路径改成你自己的。
+
+**macOS / 其它**：运行 `crontab -e`，加一行：
+
+```
+*/20 * * * * /usr/bin/python3 $HOME/.claude/skills/spotify-control/scripts/spotify.py log --quiet
+```
+
+记录保存在 `~/.config/spotify-control/history.db`（SQLite）。
+
+### 统计口径
+
+- **播放次数**：只算听了 30 秒以上的，和 Spotify 规则一致。
+- **收听分钟数**：接口不提供实际收听时长，按「歌曲时长」和「与上一首的间隔」取较小值估算，会和 App 里的数字有出入。导入的官方数据有精确时长，直接使用。
+- **时区**：默认 `Asia/Hong_Kong`（UTC+8）。其它时区在 `config.json` 里加 `"timezone": "Asia/Tokyo"` 之类即可。
+
+### 导入以前的历史
+
+1. 打开 <https://www.spotify.com/account/privacy/>，在「下载你的数据」里勾选 **扩展的串流历史记录（Extended streaming history）**，提交申请。
+2. Spotify 会在几天到 30 天内发邮件，下载并解压。
+3. 把解压后的文件夹放到运行 skill 的机器上，运行：
+
+```bash
+python3 ~/.claude/skills/spotify-control/scripts/spotify.py import ~/my_spotify_data
+```
+
+已存在的记录会自动去重，可以重复导入。
+
+## 10. 常见问题
 
 **Q：打开授权链接显示 `INVALID_CLIENT: Invalid redirect URI`**
 应用里的 Redirect URI 没加上或写错了。回到 Dashboard → 你的应用 → Settings → Edit，确认有 `http://127.0.0.1:8888/callback`（注意点了 **Add** 再点 **Save**）。
@@ -241,16 +322,17 @@ Spotify 的播放控制接口只对 Premium 开放，这是 Spotify 的限制，
 **Q：Claude 没有使用这个 skill**
 确认文件夹在 `~/.claude/skills/spotify-control/SKILL.md`，然后重开一个 Claude Code 会话。也可以直接说「用 spotify-control skill 切歌」。
 
-## 10. 文件位置与安全
+## 11. 文件位置与安全
 
 | 文件 | 内容 | 在仓库里吗 |
 |---|---|---|
 | `~/.claude/skills/spotify-control/` | skill 本体（本仓库） | ✅ |
 | `~/.config/spotify-control/config.json` | 你的 Client ID | ❌ 不在 |
 | `~/.config/spotify-control/token.json` | 访问令牌 / 刷新令牌（权限 600） | ❌ 不在 |
+| `~/.config/spotify-control/history.db` | 你的收听记录 | ❌ 不在 |
 
 - 令牌只保存在你自己的机器上，脚本只与 `accounts.spotify.com` 和 `api.spotify.com` 通信。
-- 申请的权限仅限：读取/控制播放状态、读取当前播放、读取你的（含私密和协作）歌单。**不能**修改歌单、不能访问你的账号信息或付款信息。
+- 申请的权限仅限：读取/控制播放状态、读取当前播放、读取你的（含私密和协作）歌单、读取最近播放、读取最常听排行。**不能**修改歌单、不能访问你的账号信息或付款信息。
 - 想彻底撤销：打开 <https://www.spotify.com/account/apps/>，移除这个应用，再删除 `~/.config/spotify-control/`。
 - **不要**把 `token.json` 或 Client Secret 提交到 Git 或发给别人。
 

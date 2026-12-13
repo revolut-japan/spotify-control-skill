@@ -22,6 +22,12 @@
   spotify.py seek <秒>                跳转到指定秒数
   spotify.py queue <搜索词>           把搜到的第一首加入队列
   spotify.py devices                  列出可用设备
+  spotify.py recent [数量]            最近播放（最多 50 首，带时间）
+  spotify.py top [tracks|artists] [short|medium|long]  最常听排行（4 周 / 6 个月 / 1 年）
+  spotify.py stats [时间段]           本地统计：收听分钟、播放次数、最常听、连续天数、年代
+                                      时间段: today yesterday week lastweek month lastmonth year all YYYY-MM
+  spotify.py log                      把最近播放存进本地记录（建议每 20 分钟自动运行）
+  spotify.py import <文件夹或JSON>    导入 Spotify「下载个人数据」里的收听历史
   spotify.py transfer <设备名或ID>    把播放切到某个设备
 
 配置:
@@ -46,7 +52,7 @@ TOKEN_FILE = os.path.join(CONF_DIR, "token.json")
 CONFIG_FILE = os.path.join(CONF_DIR, "config.json")
 REDIRECT_URI = os.environ.get("SPOTIFY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
 SCOPES = ("user-read-playback-state user-modify-playback-state user-read-currently-playing "
-          "playlist-read-private playlist-read-collaborative")
+          "playlist-read-private playlist-read-collaborative user-read-recently-played user-top-read")
 API = "https://api.spotify.com/v1"
 
 
@@ -378,6 +384,9 @@ def main():
         item = search(" ".join(args), "track")
         api("POST", "/me/player/queue", {"uri": item["uri"]})
         print(f"已加入队列：{item['name']} — {', '.join(a['name'] for a in item['artists'])}")
+    elif cmd in ("recent", "top", "log", "stats", "import"):
+        import stats
+        stats.main(cmd, args)
     elif cmd == "devices":
         devices()
     elif cmd == "transfer":

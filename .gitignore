@@ -5,3 +5,4 @@ token.json
 config.json
 pending_auth.json
 .env
+*.db
