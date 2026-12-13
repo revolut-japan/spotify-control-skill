@@ -50,7 +50,8 @@ def label(t):
 def like(args, on=True):
     _, q = split_song(args)
     t = target_track(q)
-    sp.api("PUT" if on else "DELETE", "/me/tracks", {"ids": t["id"]})
+    # Spotify 已把 /me/tracks 换成统一的 /me/library（旧接口对新应用返回 403）
+    sp.api("PUT" if on else "DELETE", "/me/library", {"uris": t["uri"]})
     print(("已收藏到「已点赞的歌曲」：" if on else "已取消收藏：") + label(t))
 
 
@@ -71,7 +72,7 @@ def add_to(args):
         sp.die("用法: add-to <歌单名> [--song 搜索词]")
     pl = owned_playlist(name)
     t = target_track(q)
-    sp.api("POST", f"/playlists/{pl['id']}/tracks", body={"uris": [t["uri"]]})
+    sp.api("POST", f"/playlists/{pl['id']}/items", body={"uris": [t["uri"]]})
     print(f"已把 {label(t)} 加到歌单「{pl['name']}」")
 
 
@@ -81,7 +82,7 @@ def remove_from(args):
         sp.die("用法: remove-from <歌单名> [--song 搜索词]")
     pl = owned_playlist(name)
     t = target_track(q)
-    sp.api("DELETE", f"/playlists/{pl['id']}/tracks", body={"tracks": [{"uri": t["uri"]}]})
+    sp.api("DELETE", f"/playlists/{pl['id']}/items", body={"items": [{"uri": t["uri"]}]})
     print(f"已从歌单「{pl['name']}」删掉 {label(t)}（如果歌单里本来就没有这首，则无变化）")
 
 
